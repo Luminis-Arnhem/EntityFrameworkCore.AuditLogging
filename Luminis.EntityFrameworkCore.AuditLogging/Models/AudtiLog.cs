@@ -26,5 +26,7 @@ public class AuditLog
     [MaxLength(100)]
     public string? UserId { get; set; }
 
+    public Guid ApplicationId { get; set; } = Guid.Empty;
+
     public Action Action { get; set; }
 }

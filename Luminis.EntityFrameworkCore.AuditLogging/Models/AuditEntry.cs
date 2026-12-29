@@ -10,14 +10,22 @@ namespace Luminis.EntityFrameworkCore.AuditLogging.Models;
 public class AuditEntry
 {
     public AuditEntry(EntityEntry entry, Guid transactionId, string? userId)
+        : this(entry, transactionId, userId, Guid.Empty)
+    {
+    }
+
+    public AuditEntry(EntityEntry entry, Guid transactionId, string? userId, Guid applicationId)
     {
         Entry = entry;
         TransactionId = transactionId;
         UserId = userId;
+        ApplicationId = applicationId;
         Action = DetermineActionFromEntityState(entry.State);
     }
 
     public string? UserId { get; }
+
+    public Guid ApplicationId { get; }
 
     public Action Action { get; }
 
@@ -48,7 +56,8 @@ public class AuditEntry
             NewValues = NewValues.Count == 0 ? null : JsonConvert.SerializeObject(NewValues),
             Action = Action,
             TransactionId = TransactionId,
-            UserId = UserId
+            UserId = UserId,
+            ApplicationId = ApplicationId
         };
         return audit;
     }
