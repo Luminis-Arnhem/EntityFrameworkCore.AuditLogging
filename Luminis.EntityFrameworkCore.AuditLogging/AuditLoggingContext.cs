@@ -14,6 +14,7 @@ namespace Luminis.EntityFrameworkCore.AuditLogging;
 public class AuditLoggingContext : DbContext
 {
     private readonly IUserIdProvider _userIdProvider;
+    private readonly IApplicationIdProvider? _applicationIdProvider;
     private readonly bool _persistAllProperties;
 
     public AuditLoggingContext(IUserIdProvider userIdProvider, bool persistAllProperties = false)
@@ -22,9 +23,23 @@ public class AuditLoggingContext : DbContext
         _persistAllProperties = persistAllProperties;
     }
 
+    public AuditLoggingContext(IUserIdProvider userIdProvider, IApplicationIdProvider applicationIdProvider, bool persistAllProperties)
+    {
+        _userIdProvider = userIdProvider;
+        _applicationIdProvider = applicationIdProvider;
+        _persistAllProperties = persistAllProperties;
+    }
+
     public AuditLoggingContext(DbContextOptions options, IUserIdProvider userIdProvider, bool persistAllProperties = false) : base(options)
     {
         _userIdProvider = userIdProvider;
+        _persistAllProperties = persistAllProperties;
+    }
+
+    public AuditLoggingContext(DbContextOptions options, IUserIdProvider userIdProvider, IApplicationIdProvider applicationIdProvider, bool persistAllProperties) : base(options)
+    {
+        _userIdProvider = userIdProvider;
+        _applicationIdProvider = applicationIdProvider;
         _persistAllProperties = persistAllProperties;
     }
 
@@ -44,6 +59,9 @@ public class AuditLoggingContext : DbContext
             .Property(a => a.Action)
             .HasConversion<string>()
             .HasMaxLength(32);
+        modelBuilder.Entity<AuditLog>()
+            .Property(a => a.ApplicationId)
+            .HasDefaultValue(Guid.Empty);
         base.OnModelCreating(modelBuilder);
     }
 
@@ -61,6 +79,7 @@ public class AuditLoggingContext : DbContext
 
         ChangeTracker.DetectChanges();
         var auditEntries = new List<AuditEntry>();
+        var applicationId = _applicationIdProvider?.GetApplicationId() ?? Guid.Empty;
         foreach (var entry in ChangeTracker.Entries())
         {
             if (entry.State == EntityState.Detached || entry.State == EntityState.Unchanged || !ShouldAudit(entry))
@@ -68,7 +87,7 @@ public class AuditLoggingContext : DbContext
                 continue;
             }
 
-            var auditEntry = new AuditEntry(entry, transactionId, _userIdProvider.GetUserId())
+            var auditEntry = new AuditEntry(entry, transactionId, _userIdProvider.GetUserId(), applicationId)
             {
                 TableName = entry.Metadata.GetTableName()!
             };

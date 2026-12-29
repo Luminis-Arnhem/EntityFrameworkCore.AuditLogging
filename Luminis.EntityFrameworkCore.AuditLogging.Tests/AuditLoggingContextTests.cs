@@ -77,7 +77,23 @@ public class AuditLoggingContextTests
         auditLogEntity.TransactionId.ShouldNotBeNull();
         auditLogEntity.TransactionId.ShouldNotBe(Guid.Empty);
         auditLogEntity.UserId.ShouldBe("john.doe@email.com");
+        auditLogEntity.ApplicationId.ShouldBe(Guid.Empty);
         auditLogEntity.Action.ShouldBe(Action.Added);
+    }
+
+    [Fact]
+    public async Task SavingWithAnApplicationIdProviderShouldStoreBothActorIdentifiers()
+    {
+        var applicationId = Guid.NewGuid();
+        var dbContext = PrepareDataContext(applicationId: applicationId);
+        var auditedEntity = new AuditedEntity { Name = "John Doe", IgnoredField = "Ignored" };
+
+        dbContext.AuditedEntities.Add(auditedEntity);
+        await dbContext.SaveChangesAsync();
+
+        var auditLogEntity = dbContext.Audits.Single();
+        auditLogEntity.UserId.ShouldBe("john.doe@email.com");
+        auditLogEntity.ApplicationId.ShouldBe(applicationId);
     }
 
     [Fact]
@@ -220,7 +236,7 @@ public class AuditLoggingContextTests
         auditLogEntity.Action.ShouldBe(Action.Deleted);
     }
 
-    private static TestDataContext PrepareDataContext(bool persistAllProperties = false)
+    private static TestDataContext PrepareDataContext(bool persistAllProperties = false, Guid? applicationId = null)
     {
         var moqUserIdProvider = new Mock<IUserIdProvider>();
         moqUserIdProvider.Setup(u => u.GetUserId()).Returns("john.doe@email.com");
@@ -228,6 +244,13 @@ public class AuditLoggingContextTests
         var dbOptions = new DbContextOptionsBuilder<TestDataContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
             .Options;
+
+        if (applicationId.HasValue)
+        {
+            var mockApplicationIdProvider = new Mock<IApplicationIdProvider>();
+            mockApplicationIdProvider.Setup(provider => provider.GetApplicationId()).Returns(applicationId.Value);
+            return new TestDataContext(dbOptions, moqUserIdProvider.Object, mockApplicationIdProvider.Object, persistAllProperties);
+        }
 
         return new TestDataContext(dbOptions, moqUserIdProvider.Object, persistAllProperties);
     }
